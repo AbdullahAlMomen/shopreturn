@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { blocksClient } from "../../lib/blocks/client";
+import { onLiveNotification } from "../../lib/blocks/notificationHub";
 import type { NotificationItem } from "./describeNotification";
 
-// The SDK has no real-time client, so the bell reads the persisted inbox and
-// refreshes on open, on focus, and on an interval while the tab is visible.
+// The bell reads the persisted inbox: on open, on focus, on an interval while
+// the tab is visible, and whenever the live NotificationHub delivers a message.
+// The live message is only a signal to re-read -- the inbox stays the source
+// of truth for items and read state, and polling covers a dropped connection.
 // getNotifications is ZERO-indexed: page 1 of a one-page inbox is empty.
 export function useNotifications(pollMs = 30_000) {
   const [items, setItems] = useState<NotificationItem[]>([]);
@@ -40,6 +43,8 @@ export function useNotifications(pollMs = 30_000) {
       document.removeEventListener("visibilitychange", whenVisible);
     };
   }, [refresh, pollMs]);
+
+  useEffect(() => onLiveNotification(() => void refresh()), [refresh]);
 
   const markRead = useCallback(async (id: string) => {
     try {
