@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { fetchSessionClaims, logout as endSession, onSessionExpired, startLogin } from "../../lib/blocks/auth";
+import { connectNotificationHub, disconnectNotificationHub } from "../../lib/blocks/notificationHub";
 
 type AuthStatus = "authenticated" | "loading" | "unauthenticated";
 
@@ -54,11 +55,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // session server-side, this just gets the UI to notice and redirect.
   useEffect(() => onSessionExpired(() => void refresh()), [refresh]);
 
+  // Live notifications run only while signed in. Logout here doesn't reload
+  // the page, so the hub (and its retries) must be stopped explicitly.
+  useEffect(() => {
+    if (status === "authenticated") void connectNotificationHub();
+    else if (status === "unauthenticated") void disconnectNotificationHub();
+  }, [status]);
+
   const login = useCallback(async (returnTo?: string) => {
     await startLogin(returnTo);
   }, []);
 
   const logout = useCallback(async () => {
+    await disconnectNotificationHub();
     await endSession();
     await refresh();
   }, [refresh]);
