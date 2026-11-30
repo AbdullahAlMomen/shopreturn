@@ -190,6 +190,60 @@ export async function completeLogin(callbackUrl: string): Promise<CallbackResult
   return { ok: true, returnTo };
 }
 
+// Password recovery is IAM's public, unauthenticated REST surface -- it does
+// not go through the OIDC client. IAM answers /recover with success for any
+// well-formed email (account or not, to prevent enumeration), so the UI must
+// never claim an account exists. Passing this app's client id and callback
+// makes IAM put them on the emailed link: when the tenant is OIDC-enabled the
+// link opens IAM's hosted reset page, which then sends the user back here.
+export async function requestPasswordReset(email: string): Promise<void> {
+  const response = await blocksClient.auth.recover({
+    clientId: blocksConfig.oidcClientId || undefined,
+    email,
+    redirectUri: blocksConfig.oidcClientId ? `${window.location.origin}/login/callback` : undefined
+  });
+  assertAccountSuccess(response);
+}
+
+// Unlike the rest of the SDK, blocksClient.auth's account calls resolve with
+// IAM's body even on a 400 -- they never throw on a rejected request. IAM's
+// account endpoints mark the outcome in `isSuccess`, so that is the check.
+class AccountActionError extends Error {
+  constructor(readonly body: Record<string, unknown>) {
+    super("The request was rejected.");
+    this.name = "AccountActionError";
+  }
+}
+
+function assertAccountSuccess(response: Record<string, unknown> | undefined): void {
+  if (!response || response.isSuccess !== true) throw new AccountActionError(response ?? {});
+}
+
+// Used by /reset-password, which only receives traffic when the tenant is
+// NOT OIDC-enabled (the link then points at accountActionBaseUrl +
+// recoverAccountPath). IAM enforces the password policy and single use of
+// the code; its validation errors come back in the 400 body.
+export async function completePasswordReset(code: string, password: string, logoutFromAllDevices: boolean): Promise<void> {
+  const response = await blocksClient.auth.resetPassword({ code, logoutFromAllDevices, password });
+  assertAccountSuccess(response);
+}
+
+// IAM account endpoints reply 400 with { errors: { Field: "message" } };
+// surface those messages instead of the SDK's generic status line.
+export function describeAccountError(caught: unknown): string {
+  const body = (caught as { body?: unknown })?.body;
+  if (body && typeof body === "object") {
+    const errors = (body as { errors?: unknown }).errors;
+    if (errors && typeof errors === "object") {
+      const messages = Object.values(errors as Record<string, unknown>)
+        .flat()
+        .filter((message): message is string => typeof message === "string" && message.length > 0);
+      if (messages.length) return messages.join(" ");
+    }
+  }
+  return caught instanceof Error ? caught.message : String(caught);
+}
+
 export async function logout(): Promise<void> {
   // Ask IAM to end the session (clears the httpOnly cookie server-side)
   // before dropping any locally cached bearer token; best-effort so a
