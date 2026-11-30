@@ -180,6 +180,10 @@ pre { background: var(--text); border-radius: var(--radius); color: var(--surfac
 .auth-card h2 { font-size: 22px; margin: 0; }
 .auth-card > p { color: var(--text-muted); margin: 0; }
 .auth-submit { justify-content: center; width: 100%; }
+.auth-form { display: grid; gap: 14px; }
+.auth-form > p { color: var(--text-muted); margin: 0; }
+.auth-link { justify-self: center; font-size: 14px; }
+.auth-check { align-items: center; color: var(--text-muted); display: flex; font-size: 14px; gap: 8px; }
 
 /* Alerts (generic banner component -- shared/ui/Alert.tsx) */
 .alert { border-radius: 8px; font-size: 13px; line-height: 1.5; padding: 12px 14px; }

@@ -3,7 +3,9 @@ import { AppShell } from "../layout/AppShell";
 import { RedirectIfAuthenticated, RequireAuth } from "./guards";
 import { CallbackPage } from "../../features/auth/CallbackPage";
 import { ErrorPage } from "../../features/auth/ErrorPage";
+import { ForgotPasswordPage } from "../../features/auth/ForgotPasswordPage";
 import { LoginPage } from "../../features/auth/LoginPage";
+import { ResetPasswordPage } from "../../features/auth/ResetPasswordPage";
 import { NotFoundPage } from "../../features/auth/NotFoundPage";
 import { ProfilePage } from "../../features/profile/ProfilePage";
 import { MyReturnsPage } from "../../features/returns/MyReturnsPage";
@@ -58,11 +60,26 @@ export function AppRouter() {
     return <CallbackPage onNavigate={navigate} />;
   }
 
+  if (path === "/forgot-password") {
+    return (
+      <RedirectIfAuthenticated onNavigate={navigate}>
+        <ForgotPasswordPage onNavigate={navigate} />
+      </RedirectIfAuthenticated>
+    );
+  }
+
+  // Not behind RedirectIfAuthenticated: someone already signed in on this
+  // browser may still open a reset link meant for (or sent to) their account.
+  if (path === "/reset-password") {
+    const code = new URLSearchParams(search).get("code") || undefined;
+    return <ResetPasswordPage code={code} onNavigate={navigate} />;
+  }
+
   if (path === "/login") {
     const returnTo = new URLSearchParams(search).get("returnTo") || undefined;
     return (
       <RedirectIfAuthenticated onNavigate={navigate}>
-        <LoginPage returnTo={returnTo} />
+        <LoginPage returnTo={returnTo} onNavigate={navigate} />
       </RedirectIfAuthenticated>
     );
   }
